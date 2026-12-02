@@ -123,8 +123,18 @@ public:
             init (audioInputRequired, preferredDefaultDeviceName);
     }
 
+    /** When set (headless --input-pipe), this is the only audio device type: the OS ones are never
+        opened, and the saved audio setup is neither used nor overwritten. */
+    static inline std::function<std::unique_ptr<AudioIODeviceType>()> onlyDeviceType;
+
     void init (bool enableAudioInput, const String& preferredDefaultDeviceName)
     {
+        if (onlyDeviceType) {
+            auto type = onlyDeviceType();
+            auto name = type->getTypeName();
+            deviceManager.addAudioDeviceType (std::move (type));
+            deviceManager.setCurrentAudioDeviceType (name, false);
+        }
 #if JUCE_WINDOWS
         // use ASIO as default.. the options will override
         deviceManager.setCurrentAudioDeviceType("ASIO", false);
@@ -345,7 +355,7 @@ public:
 
     void saveAudioDeviceState()
     {
-        if (settings != nullptr)
+        if (settings != nullptr && ! onlyDeviceType)
         {
             std::unique_ptr<XmlElement> xml (deviceManager.createStateXml());
 
@@ -390,7 +400,8 @@ public:
         
         if (settings != nullptr)
         {
-            savedState = settings->getXmlValue ("audioSetup");
+            if (! onlyDeviceType)
+                savedState = settings->getXmlValue ("audioSetup");
 
             shouldOverrideSampleRate.setValue (settings->getBoolValue ("shouldOverrideSampleRate", (bool) shouldOverrideSampleRate.getValue()));
             shouldCheckForNewVersion.setValue (settings->getBoolValue ("shouldCheckForNewVersion", (bool) shouldCheckForNewVersion.getValue()));

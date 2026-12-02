@@ -55,6 +55,7 @@
 extern juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
 
 #include "SonoStandaloneFilterWindow.h"
+#include "PipeAudioDevice.h"
 #include "SonoLookAndFeel.h"
 
 #include "SonobusPluginEditor.h"
@@ -129,6 +130,7 @@ public:
     int headlessInputChannels = 0;
     Array<int> headlessInputGroups;
     int headlessSendChannels = -1; // -1 = leave as saved; 0 = match inputs, 1 = mono, 2 = stereo
+    bool headlessPipeInput = false; // --input-pipe: audio from standard input, no sound card
     String cmdlineArgUrl;
 
     virtual StandalonePluginHolder* createHeadlessPlugin ()
@@ -166,6 +168,12 @@ public:
         }
 
         String prefDevname;
+
+        if (headlessPipeInput) {
+            const int n = headlessInputChannels;
+            StandalonePluginHolder::onlyDeviceType = [n] { return std::make_unique<PipeAudio::Type> (n); };
+            setupOptions.bufferSize = 480; // 10 ms
+        }
 
         auto plugh = new StandalonePluginHolder (appProperties.getUserSettings(), false,
                                                  prefDevname, &setupOptions
@@ -325,6 +333,9 @@ public:
         const String inputGroupsSpec("--input-groups");
         const String inputGroupsSpecDesc("--input-groups <n,n,...>");
 
+        const String inputPipeSpec("--input-pipe");
+        const String inputPipeSpecDesc("--input-pipe");
+
         const String sendChannelsSpec("--send-channels");
         const String sendChannelsSpecDesc("--send-channels <match|mono|stereo>");
 
@@ -370,6 +381,8 @@ public:
         app.addCommand ({ sendChannelsSpec, sendChannelsSpecDesc,
             TRANS("How many channels to send: match (all inputs), mono or stereo (headless)."), {}, nullptr });
 
+        app.addCommand ({ inputPipeSpec, inputPipeSpecDesc,
+            TRANS("Read the audio to send from standard input (32-bit float, 48 kHz, interleaved; needs --headless and --input-channels). Nothing is played out; quits when the input ends."), {}, nullptr });
         app.addCommand ({ headlessSpec, headlessSpecDesc,
             TRANS("If specified, no GUI will be used and the application will be run headless."),
             TRANS("You'll need to use other command-line options to connect to a group... eventually there will be an OSC remote control interface."),
@@ -453,6 +466,10 @@ public:
         }
 
 
+        if (arglist.removeOptionIfFound(inputPipeSpec)) {
+            headlessPipeInput = true;
+        }
+
         if (arglist.removeOptionIfFound(headlessSpec)) {
 
             doHeadless = true;
@@ -461,6 +478,11 @@ public:
                 std::cout << TRANS("Error: you need to specify a group to connect to for headless operation right now... eventually there will be an OSC interface.") << std::endl;
                 doImmediateQuit = true;
             }
+        }
+
+        if (headlessPipeInput && (!doHeadless || headlessInputChannels <= 0)) {
+            std::cout << TRANS("Error: --input-pipe needs --headless and --input-channels") << std::endl;
+            doImmediateQuit = true;
         }
 
         // what args remain? assume it's a URL
