@@ -427,6 +427,11 @@ public:
     void setRemotePeerSendActive(int index, bool active);
     bool getRemotePeerSendActive(int index) const;
 
+    /** Send only (headless --send-only): main receive mute is turned on and kept on, so every peer
+        is told not to send to us. */
+    void setSendOnly(bool flag);
+    bool getSendOnly() const { return mSendOnly.get(); }
+
     void setRemotePeerRecvActive(int index, bool active);
     bool getRemotePeerRecvActive(int index) const;
 
@@ -983,6 +988,7 @@ private:
     Atomic<double>   mMaxBufferTime     { 1.0 };
     Atomic<bool>   mMainSendMute    {   false };
     Atomic<bool>   mMainRecvMute    {   false };
+    Atomic<bool>   mSendOnly    {   false };
     Atomic<bool>   mMainInMute    {   false };
     Atomic<bool>   mMainMonitorSolo    {   false };
     Atomic<bool>   mMetEnabled  { false };

@@ -3286,7 +3286,9 @@ void SonobusAudioProcessor::doSendData()
 
     if (mPendingUnmute.get() && mPendingUnmuteAtStamp < Time::getMillisecondCounter() ) {
         DBG("UNMUTING ALL");
-        mState.getParameter(paramMainRecvMute)->setValueNotifyingHost(0.0f);
+        if (!mSendOnly.get()) {
+            mState.getParameter(paramMainRecvMute)->setValueNotifyingHost(0.0f);
+        }
 
         mPendingUnmute = false;
     }
@@ -5395,6 +5397,15 @@ bool SonobusAudioProcessor::getRemotePeerReceiveBufferFillRatio(int index, float
     return false;
 }
 
+void SonobusAudioProcessor::setSendOnly(bool flag)
+{
+    mSendOnly = flag;
+    if (flag) {
+        mPendingUnmute = false;
+        mState.getParameter(paramMainRecvMute)->setValueNotifyingHost(1.0f);
+    }
+}
+
 void SonobusAudioProcessor::setRemotePeerRecvActive(int index, bool active)
 {
     const ScopedReadLock sl (mCoreLock);        
@@ -6789,7 +6800,7 @@ void SonobusAudioProcessor::parameterChanged (const String &parameterID, float n
     else if (parameterID == paramMainRecvMute) {
         // allow or disallow sending to all peers
 
-        mMainRecvMute = newValue > 0;
+        mMainRecvMute = newValue > 0 || mSendOnly.get();
                        
         for (int i=0; i < getNumberRemotePeers(); ++i) {
             bool connected  = getRemotePeerConnected(i);

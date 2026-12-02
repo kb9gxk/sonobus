@@ -131,6 +131,7 @@ public:
     Array<int> headlessInputGroups;
     int headlessSendChannels = -1; // -1 = leave as saved; 0 = match inputs, 1 = mono, 2 = stereo
     bool headlessPipeInput = false; // --input-pipe: audio from standard input, no sound card
+    bool headlessSendOnly = false; // --send-only: receive nothing from others in the group
     String cmdlineArgUrl;
 
     virtual StandalonePluginHolder* createHeadlessPlugin ()
@@ -333,6 +334,9 @@ public:
         const String inputGroupsSpec("--input-groups");
         const String inputGroupsSpecDesc("--input-groups <n,n,...>");
 
+        const String sendOnlySpec("--send-only");
+        const String sendOnlySpecDesc("--send-only");
+
         const String inputPipeSpec("--input-pipe");
         const String inputPipeSpecDesc("--input-pipe");
 
@@ -381,6 +385,8 @@ public:
         app.addCommand ({ sendChannelsSpec, sendChannelsSpecDesc,
             TRANS("How many channels to send: match (all inputs), mono or stereo (headless)."), {}, nullptr });
 
+        app.addCommand ({ sendOnlySpec, sendOnlySpecDesc,
+            TRANS("Send only: ignore everyone else in the group (their audio isn't received at all)."), {}, nullptr });
         app.addCommand ({ inputPipeSpec, inputPipeSpecDesc,
             TRANS("Read the audio to send from standard input (32-bit float, 48 kHz, interleaved; needs --headless and --input-channels). Nothing is played out; quits when the input ends."), {}, nullptr });
         app.addCommand ({ headlessSpec, headlessSpecDesc,
@@ -465,6 +471,10 @@ public:
             doImmediateQuit = true;
         }
 
+
+        if (arglist.removeOptionIfFound(sendOnlySpec)) {
+            headlessSendOnly = true;
+        }
 
         if (arglist.removeOptionIfFound(inputPipeSpec)) {
             headlessPipeInput = true;
@@ -661,6 +671,11 @@ public:
                 sonoproc->setInputGroupChannelStartAndCount(i, start, headlessInputGroups[i]);
                 start += headlessInputGroups[i];
             }
+        }
+        if (headlessSendOnly) {
+            // Main receive mute, kept on: every peer is told not to send to us, so nothing comes in.
+            sonoproc->setSendOnly(true);
+            std::cerr << "Send only: receiving nothing" << std::endl;
         }
         if (headlessSendChannels >= 0) {
             if (auto * p = sonoproc->getValueTreeState().getParameter(SonobusAudioProcessor::paramSendChannels)) {
