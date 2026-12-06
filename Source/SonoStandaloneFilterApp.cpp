@@ -803,7 +803,14 @@ public:
         const int n = sonoproc->getNumberRemotePeers();
         std::cout << "peers " << (sonoproc->isConnectedToServer() ? 1 : 0) << " " << n << "\n";
         for (int i = 0; i < n; ++i) {
-            String name = sonoproc->getRemotePeerUserName(i).replaceCharacters("\r\n", "  ");
+            // Peers choose their own names: printable characters only (no control characters or
+            // line/paragraph separators that could split the report), at most 64 of them.
+            String name;
+            for (auto c : sonoproc->getRemotePeerUserName(i)) {
+                if (name.length() >= 64) break;
+                if (c < 0x20 || c == 0x7f || (c >= 0x80 && c <= 0x9f) || c == 0x2028 || c == 0x2029) continue;
+                name += String::charToString(c);
+            }
             std::cout << "peer " << (sonoproc->getRemotePeerConnected(i) ? 1 : 0) << " "
                       << (sonoproc->getRemotePeerSendActive(i) ? 1 : 0) << " " << name.toStdString() << "\n";
         }
