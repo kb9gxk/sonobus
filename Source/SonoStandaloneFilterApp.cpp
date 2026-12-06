@@ -638,6 +638,10 @@ public:
                 }
             }
 
+            // Who we're connected to, every few seconds on standard output, for whatever runs us
+            // headless (Continuo shows it). See reportPeers().
+            startTimer(5000);
+
         }
 
 
@@ -781,7 +785,29 @@ public:
         DBG("setting foreground service active");
         setAndroidForegroundServiceActive(true);
         stopTimer();
+#else
+        if (mainWindow == nullptr && pluginHolder != nullptr) {
+            reportPeers();
+        }
 #endif
+    }
+
+    // Headless: the group's peers on standard output, one block per report:
+    //   peers <server 0|1> <count>
+    //   peer <connected 0|1> <sending to them 0|1> <user name (rest of the line)>
+    //   end
+    void reportPeers()
+    {
+        auto * sonoproc = dynamic_cast<SonobusAudioProcessor*>(pluginHolder->processor.get());
+        if (sonoproc == nullptr) return;
+        const int n = sonoproc->getNumberRemotePeers();
+        std::cout << "peers " << (sonoproc->isConnectedToServer() ? 1 : 0) << " " << n << "\n";
+        for (int i = 0; i < n; ++i) {
+            String name = sonoproc->getRemotePeerUserName(i).replaceCharacters("\r\n", "  ");
+            std::cout << "peer " << (sonoproc->getRemotePeerConnected(i) ? 1 : 0) << " "
+                      << (sonoproc->getRemotePeerSendActive(i) ? 1 : 0) << " " << name.toStdString() << "\n";
+        }
+        std::cout << "end" << std::endl;
     }
 
     void shutdown() override
